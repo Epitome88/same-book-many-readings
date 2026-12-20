@@ -10,6 +10,7 @@
 //@include data/jewish.js
 //@include data/life.js
 //@include data/lifemap.js
+//@include data/catechism.js
 
 const byId = Object.fromEntries(T.map(t=>[t.id,t]));
 const el = (tag,attrs={},html="")=>{const e=document.createElement(tag);for(const k in attrs){if(k==="style")e.style.cssText=attrs[k];else e.setAttribute(k,attrs[k])}if(html)e.innerHTML=html;return e};
@@ -51,11 +52,30 @@ toggleAll.addEventListener("click",()=>{
 tradChips.appendChild(toggleAll);
 
 //@include data/sources.js
+// ---------- Catechism paragraph links ----------
+const CCC_BASE="https://www.vatican.va/content/catechism/en/";
+function cccUrl(e){return e.url||CCC_BASE+e.p+(e.ch?".index.html":".html")}
+function cccPath(n){ // the outline entries, top down, that hold paragraph n
+  const out=[];let list=CCC_TOC;
+  while(list){const e=list.find(x=>n>=x.r[0]&&n<=x.r[1]);if(!e)break;out.push(e);list=e.k}
+  return out;
+}
+function cccLink(n){const path=cccPath(n);for(let i=path.length-1;i>=0;i--)if(path[i].url||path[i].p)return cccUrl(path[i]);return null}
+function cccDetail(text){ // "¶¶ 1213, 1250–1252 (infants)" with each paragraph number linked to the official text
+  const f=document.createDocumentFragment();let last=0;
+  text.replace(/\b(\d{1,4})(?:\s*[\u2013-]\s*(\d{1,4}))?\b/g,(m,a,b,off)=>{
+    const n=+a,u=n>=1&&n<=2865?cccLink(n):null;if(!u)return m;
+    f.append(text.slice(last,off));
+    const lnk=el("a",{href:u,target:"_blank",rel:"noopener noreferrer",title:`Catechism \u00b6 ${b?a+"\u2013"+b:a} on vatican.va`});lnk.textContent=m;f.appendChild(lnk);
+    last=off+m.length;return m});
+  f.append(text.slice(last));return f;
+}
+function srcDetail(key,detail){return key==="ccc"?cccDetail(detail):document.createTextNode(detail)}
 // Topic sources for one church: [{name,url,detail}] plus notes
 function srcFor(id,topic){
   const s=CSRC[id];if(!s)return null;
   const list=s[topic]||s._all;if(!list)return null;
-  return list.map(x=>x.note?{note:x.note}:{name:s.docs[x[0]][0],url:s.docs[x[0]][1],detail:x[1]});
+  return list.map(x=>x.note?{note:x.note}:{key:x[0],name:s.docs[x[0]][0],url:s.docs[x[0]][1],detail:x[1]});
 }
 function srcLine(id,topic){
   const items=srcFor(id,topic);if(!items)return null;
@@ -66,7 +86,7 @@ function srcLine(id,topic){
     if(it.note){p.appendChild(document.createTextNode(it.note));return}
     const nm=it.url?el("a",{href:it.url,target:"_blank",rel:"noopener noreferrer"}):el("cite");
     nm.textContent=it.name;p.appendChild(nm);
-    if(it.detail)p.appendChild(document.createTextNode(", "+it.detail));
+    if(it.detail){p.appendChild(document.createTextNode(", "));p.appendChild(srcDetail(it.key,it.detail))}
   });
   return p;
 }
@@ -79,7 +99,7 @@ function rsrc(list){
     if(n++)p.appendChild(document.createTextNode("; "));
     const nm=d[1]?el("a",{href:d[1],target:"_blank",rel:"noopener noreferrer"}):el("cite");
     nm.textContent=d[0];p.appendChild(nm);
-    if(detail)p.appendChild(document.createTextNode(", "+detail));
+    if(detail){p.appendChild(document.createTextNode(", "));p.appendChild(srcDetail(key,detail))}
   });
   return n?p:null;
 }
@@ -1651,6 +1671,52 @@ const LMAP=(function(){
   return {go,steps,get cur(){return cur}};
 })();
 
+// ---------- Catechism tab: an outline and paragraph finder that links to the official text ----------
+let cccCur=0;
+function cccShow(n){
+  const out=document.getElementById("cccOut"),inp=document.getElementById("cccNum");if(!out)return;
+  out.textContent="";cccCur=0;
+  if(!n){syncHash();return}
+  inp.value=n;
+  if(!(n>=1&&n<=2865)){const p=el("p",{class:"hint"});p.textContent="The Catechism's paragraphs are numbered 1 to 2865.";out.appendChild(p);return}
+  cccCur=n;
+  const h=el("h3");h.textContent=`Paragraph ${n}`;out.appendChild(h);
+  const ol=el("ol",{class:"ccccrumbs","aria-label":"Where it is in the Catechism"});
+  cccPath(n).forEach(e=>{const li=el("li");li.textContent=e.n;const r=el("span",{class:"cccr"});r.textContent=` \u00b6\u00b6 ${e.r[0]}\u2013${e.r[1]}`;li.appendChild(r);ol.appendChild(li)});
+  out.appendChild(ol);
+  const a=el("a",{class:"btn",href:cccLink(n),target:"_blank",rel:"noopener noreferrer"});a.textContent=`Read \u00b6 ${n} in the official text`;out.appendChild(a);
+  const note=el("p",{class:"tiny"});note.textContent=`Opens the ${cccLink(n).includes("usccb")?"Prologue on usccb.org":"part of vatican.va that holds it"}; paragraph numbers are printed at the start of each paragraph.`;out.appendChild(note);
+  syncHash();
+}
+(function(){
+  const sec=document.getElementById("catechism");if(!sec)return;
+  document.getElementById("cccIntro").textContent=CCC_INFO.intro;
+  const inp=document.getElementById("cccNum");
+  document.getElementById("cccForm").addEventListener("submit",e=>{e.preventDefault();cccShow(parseInt(inp.value,10)||0)});
+  // the outline
+  const tree=document.getElementById("cccTree");
+  const range=e=>{const r=el("span",{class:"cccr"});r.textContent=e.r[0]===e.r[1]?` \u00b6 ${e.r[0]}`:` \u00b6\u00b6 ${e.r[0]}\u2013${e.r[1]}`;return r};
+  const linkTo=(e,up)=>{const u=e.url||e.p?cccUrl(e):up;const a=el("a",{href:u,target:"_blank",rel:"noopener noreferrer"});a.textContent=e.n;return a};
+  function node(e,up){
+    const li=el("li");
+    if(!e.k){li.append(linkTo(e,up),range(e));return li}
+    const d=el("details"),s=el("summary");s.append(e.n,range(e));d.appendChild(s);
+    const open=el("p",{class:"cccopen"});const a=el("a",{href:cccUrl(e),target:"_blank",rel:"noopener noreferrer"});a.textContent="Open this "+(/^Part/.test(e.n)?"part":/^Section/.test(e.n)?"section":/^Chapter/.test(e.n)?"chapter":"article");open.appendChild(a);d.appendChild(open);
+    const ul=el("ul");e.k.forEach(c=>ul.appendChild(node(c,cccUrl(e))));d.appendChild(ul);li.appendChild(d);return li;
+  }
+  const ul=el("ul",{class:"ccctree"});CCC_TOC.forEach(e=>ul.appendChild(node(e,null)));tree.appendChild(ul);
+  // every place this app cites the Catechism
+  const uses=document.getElementById("cccUses"),rows=[];
+  const tname=id=>(T.find(t=>t.id===id)||{name:id}).name;
+  ["catholic","eastcath"].forEach(id=>{const s=CSRC[id];if(!s)return;Object.keys(s).forEach(k=>{if(k==="docs")return;(s[k]||[]).forEach(x=>{if(Array.isArray(x)&&x[0]==="ccc"){const tp=TOPICS.find(t=>t.id===k);rows.push({label:(tp?tp.title||tp.name||k:k)+" ("+tname(id)+")",href:"#compare/"+k,detail:x[1]})}})})});
+  P.forEach(p=>(p.r||[]).forEach(rd=>(rd.s||[]).forEach(x=>{if(x[1]==="ccc"){const m=p.ref.match(/^(.+?) (\d+):(\d+)/);rows.push({label:p.ref+" ("+tname(x[0])+")",href:m?verseHash(m[1],+m[2],+m[3]):"#passages",detail:x[2]})}})));
+  const ul2=el("ul",{class:"cccuses"});
+  rows.forEach(r=>{const li=el("li");const a=el("a",{href:r.href});a.textContent=r.label;li.append(a,document.createTextNode(": "),cccDetail(r.detail));ul2.appendChild(li)});
+  const cnt=el("p",{class:"tiny"});cnt.textContent=`${rows.length} places in this app cite the Catechism. The topic or verse opens here; the paragraph numbers open the official text.`;
+  uses.append(cnt,ul2);
+  document.getElementById("cccSrc").appendChild(srcList(CCC_INFO.src));
+})();
+
 // ---------- Today's Mass readings ----------
 let todayOffset=0;
 function renderToday(){
@@ -1677,11 +1743,12 @@ renderToday();
 // Addresses look like #John-3-16, #1-Corinthians-13, #saints/francis, #compare/salvation, #lineage/peter, #find/Melchizedek.
 var LINKS_READY=false, APPLYING_HASH=false;
 const PUBLIC_URL="https://epitome88.github.io/same-book-many-readings/";
-const TAB_IDS=["compare","churches","passages","find","lineage","life","angels","saints","books","jewish","notes"];
+const TAB_IDS=["compare","churches","passages","find","lineage","life","angels","saints","books","jewish","catechism","notes"];
 function verseHash(book,ch,v){return "#"+book.replace(/ /g,"-")+(ch?"-"+ch:"")+(ch&&v?"-"+v:"")}
 function currentHash(){
   const tab=(document.querySelector('.tab[aria-selected="true"]')||{dataset:{}}).dataset.tab||"compare";
   if(tab==="jewish")return "#jewish/"+jewCur;
+  if(tab==="catechism"&&cccCur)return "#catechism/"+cccCur;
   if(tab==="passages"&&fBook.value){const ch=parseInt(fCh.value)||0;return verseHash(fBook.value,ch,ch?parseInt(fVs.value)||0:0)}
   if(tab==="saints"&&sCur)return "#saints/"+sCur.id;
   if(tab==="compare")return "#compare/"+topic;
@@ -1711,6 +1778,7 @@ function applyHash(){
       else if(a==="find"&&b){q2.value=b.slice(0,200);runFind()}
       else if(a==="jewish"&&b){showJewish(b)}
       else if(a==="life"&&b){requestAnimationFrame(()=>lifeGo(b,true))}
+      else if(a==="catechism"&&b){cccShow(parseInt(b,10)||0)}
     }else{
       const m=h.match(/^(.+?)-(\d+)(?:-(\d+))?$/)||[null,h];
       const want=m[1].replace(/-/g," ").toLowerCase();

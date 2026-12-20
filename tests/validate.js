@@ -3,8 +3,8 @@
 //   node tests/validate.js --base origin/main  also compare against another version and flag removed content
 const fs=require('fs'),path=require('path'),vm=require('vm'),zlib=require('zlib'),{execFileSync}=require('child_process');
 const ROOT=path.join(__dirname,'..');
-const ORDER=['topics','traditions','passages','sources','parables','lineage','angels','saints','other-books','church-tree','apostles','fathers','checked','studies','jewish','life','lifemap'];
-const EXPORTS=['TOPICS','T','P','CSRC','PARABLES','LINE','ANG_RANKS','ANG_NAMED','DEM_RANKS','DEM_NAMED','SAINTS','XB_CATS','XBOOKS','RSRC','READ','NOREAD','FT','APOSTLES','FATHERS','CHECKED','STUDIES','JEWISH','LIFE','LIFEMAP'];
+const ORDER=['topics','traditions','passages','sources','parables','lineage','angels','saints','other-books','church-tree','apostles','fathers','checked','studies','jewish','life','lifemap','catechism'];
+const EXPORTS=['TOPICS','T','P','CSRC','PARABLES','LINE','ANG_RANKS','ANG_NAMED','DEM_RANKS','DEM_NAMED','SAINTS','XB_CATS','XBOOKS','RSRC','READ','NOREAD','FT','APOSTLES','FATHERS','CHECKED','STUDIES','JEWISH','LIFE','LIFEMAP','CCC_TOC','CCC_INFO'];
 const errors=[],warnings=[];
 const err=(where,msg)=>errors.push(`${where}: ${msg}`);
 
@@ -151,6 +151,33 @@ const jids=new Set();
  (L.src||[]).forEach(s=>{if(!Array.isArray(s)||!s[0]||!/^https:\/\//.test(s[1]||''))err('life sources','each source should be ["Title", "https://..."]')});
 }
 
+// 5b5. Catechism outline: children sit inside their parent, siblings in order without overlap,
+// every paragraph 1-2865 resolves to an official page, and every Catechism citation in the data is a real paragraph.
+{const TOC=cur.CCC_TOC||[];
+ if(!TOC.length)err('catechism','CCC_TOC is missing');
+ const paths=new Set();
+ (function walk(list,parent,where){let prev=null;
+  list.forEach(e=>{const w=`${where} > ${e.n||'?'}`;
+   if(!e.n||!Array.isArray(e.r)||e.r.length!==2||!(e.r[0]<=e.r[1]))err(w,'needs n and r:[first,last]');
+   else{
+    if(e.r[0]<1||e.r[1]>2865)err(w,'range must be within 1-2865');
+    if(parent&&(e.r[0]<parent.r[0]||e.r[1]>parent.r[1]))err(w,`range ${e.r} is outside its parent ${parent.r}`);
+    if(prev&&e.r[0]<=prev.r[1])err(w,`overlaps or comes before the previous entry (${prev.r})`);
+    prev=e;}
+   if(e.p){if(!/^part_(one|two|three|four)(\/[a-z0-9_]+)*$/.test(e.p))err(w,'p should look like part_one/section_two/chapter_one/article_3');if(paths.has(e.p))err(w,'duplicate p');paths.add(e.p);
+     if(/chapter_[a-z]+$/.test(e.p)!==!!e.ch)err(w,'chapter pages need ch:1 (and only chapters)')}
+   if(e.url&&!/^https:\/\//.test(e.url))err(w,'url must be https');
+   if(e.k)walk(e.k,e,w);});
+ })(TOC,null,'catechism');
+ const find=n=>{let list=TOC,u=null;while(list){const e=list.find(x=>n>=x.r[0]&&n<=x.r[1]);if(!e)break;if(e.p||e.url)u=e;list=e.k}return u};
+ for(let n=1;n<=2865;n++)if(!find(n)){err('catechism',`paragraph ${n} is not inside any part with a page`);break}
+ const cites=[];
+ for(const id of Object.keys(cur.CSRC||{})){const s=cur.CSRC[id];for(const k of Object.keys(s))if(k!=='docs')(s[k]||[]).forEach(x=>{if(Array.isArray(x)&&x[0]==='ccc')cites.push([`sources ${id}.${k}`,x[1]])})}
+ (cur.P||[]).forEach(p=>(p.r||[]).forEach(r=>(r.s||[]).forEach(x=>{if(x[1]==='ccc')cites.push([`passage ${p.ref}`,x[2]])})));
+ cites.forEach(([w,t])=>{const nums=(String(t).match(/\d+/g)||[]).map(Number);if(!nums.length)err(w,'Catechism citation has no paragraph number');nums.forEach(n=>{if(n<1||n>2865)err(w,`Catechism has no paragraph ${n}`)})});
+ ((cur.CCC_INFO||{}).src||[]).forEach(s=>{if(!/^https:\/\//.test(s[1]||''))err('catechism sources','https links only')});
+}
+
 // 5c. Last-checked dates: real dates, flagged when more than a year old.
 for(const [tab,iso] of Object.entries(cur.CHECKED||{})){
   const t=Date.parse(iso+'T00:00:00Z');
@@ -161,7 +188,7 @@ for(const [tab,iso] of Object.entries(cur.CHECKED||{})){
 
 // 6. Compare with the base version: flag anything removed.
 const bi=process.argv.indexOf('--base');
-const counts=o=>({traditions:(o.T||[]).length,passages:(o.P||[]).length,readings:(o.P||[]).reduce((n,p)=>n+(p.r||[]).length,0),'source documents':Object.values(o.CSRC||{}).reduce((n,c)=>n+Object.keys(c.docs||{}).length,0),saints:(o.SAINTS||[]).length,parables:(o.PARABLES||[]).length,'lineage names':JSON.stringify(o.LINE||[]).split('"n":').length-1,'angels and demons':(o.ANG_NAMED||[]).length+(o.DEM_NAMED||[]).length,'books outside the Bible':(o.XBOOKS||[]).length,'church tree branches':(o.FT||[]).length,apostles:(o.APOSTLES||[]).length,studies:(o.STUDIES||[]).length,'Jewish tradition entries':(o.JEWISH||[]).reduce((n,s)=>n+(s.items||[]).length,0),'Life of Christ events':((o.LIFE||{}).phases||[]).reduce((n,p)=>n+(p.events||[]).length,0),'early Christian quotations':Object.values(o.FATHERS||{}).reduce((n,l)=>n+l.length,0)});
+const counts=o=>({traditions:(o.T||[]).length,passages:(o.P||[]).length,readings:(o.P||[]).reduce((n,p)=>n+(p.r||[]).length,0),'source documents':Object.values(o.CSRC||{}).reduce((n,c)=>n+Object.keys(c.docs||{}).length,0),saints:(o.SAINTS||[]).length,parables:(o.PARABLES||[]).length,'lineage names':JSON.stringify(o.LINE||[]).split('"n":').length-1,'angels and demons':(o.ANG_NAMED||[]).length+(o.DEM_NAMED||[]).length,'books outside the Bible':(o.XBOOKS||[]).length,'church tree branches':(o.FT||[]).length,apostles:(o.APOSTLES||[]).length,studies:(o.STUDIES||[]).length,'Jewish tradition entries':(o.JEWISH||[]).reduce((n,s)=>n+(s.items||[]).length,0),'Catechism outline entries':(function c(l){return (l||[]).reduce((n,e)=>n+1+c(e.k),0)})(o.CCC_TOC),'Life of Christ events':((o.LIFE||{}).phases||[]).reduce((n,p)=>n+(p.events||[]).length,0),'early Christian quotations':Object.values(o.FATHERS||{}).reduce((n,l)=>n+l.length,0)});
 const now=counts(cur);
 let removed=[];
 if(bi>0){

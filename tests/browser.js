@@ -3,7 +3,7 @@
 // Set CHROME_PATH to use a particular Chromium; otherwise Playwright's own browser is used.
 const {chromium,devices}=require('playwright');const fs=require('fs'),os=require('os'),path=require('path');
 const BASE=process.argv[2]||'http://localhost:8765/';
-const TABS=["compare","churches","passages","find","lineage","life","angels","saints","books","jewish","notes"];
+const TABS=["compare","churches","passages","find","lineage","life","angels","saints","books","jewish","catechism","notes"];
 let failures=0;
 const ok=(cond,msg)=>{console.log((cond?'  ok   ':'  FAIL ')+msg);if(!cond)failures++};
 async function ctx(b,opts={}){
@@ -67,6 +67,20 @@ console.log('Life of Christ');
   ok(legs>10,`${legs} legs of the route are drawn so far`);
   const c0=await p.evaluate(()=>LMAP.cur);await p.click('#lmPlay');await p.waitForTimeout(3000);await p.click('#lmPlay');
   ok(await p.evaluate(()=>LMAP.cur)>c0,'Play moves forward through time');
+  ok(!errs.length,'no errors'+(errs.length?': '+errs.join('; '):''));await c.close();}
+
+console.log('Catechism');
+{const c=await ctx(b);const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  await p.goto(BASE+'#catechism/1324');await p.waitForTimeout(900);
+  ok(!(await p.evaluate(()=>document.getElementById('catechism').hidden)),'#catechism/1324 opens the Catechism tab');
+  const href=await p.evaluate(()=>{const a=document.querySelector('#cccOut a.btn');return a&&a.href});
+  ok(href==='https://www.vatican.va/content/catechism/en/part_two/section_two/chapter_one/article_3.html','paragraph 1324 links to the Eucharist article on vatican.va');
+  await p.fill('#cccNum','12');await p.click('#cccForm button');await p.waitForTimeout(200);
+  ok(await p.evaluate(()=>/usccb\.org\/catechism\/prologue/.test(document.querySelector('#cccOut a.btn').href)&&location.hash==='#catechism/12'),'a Prologue paragraph links to the USCCB Prologue and updates the address');
+  ok(await p.evaluate(()=>document.querySelectorAll('#cccTree details').length>=35),'the outline lists the parts, sections, chapters and articles');
+  ok(await p.evaluate(()=>document.querySelectorAll('#cccUses li').length>30),'the tab lists where the app cites the Catechism');
+  await p.goto(BASE+'#Genesis-3-15');await p.waitForTimeout(900);
+  ok(await p.evaluate(()=>[...document.querySelectorAll('.srcline a')].some(a=>a.href==='https://www.vatican.va/content/catechism/en/part_one/section_two/chapter_one/article_1.html'&&/410/.test(a.textContent))),'Catechism paragraph numbers in a passage\'s sources link to the right article');
   ok(!errs.length,'no errors'+(errs.length?': '+errs.join('; '):''));await c.close();}
 
 console.log('Links to a view');

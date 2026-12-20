@@ -2,7 +2,7 @@
 // docs: the documents cited. Each topic lists [docKey, "section"] pairs, or {note:"..."} for things no document settles.
 const CSRC={
 catholic:{docs:{
-  ccc:["Catechism of the Catholic Church","https://www.vatican.va/archive/ENG0015/_INDEX.HTM"],
+  ccc:["Catechism of the Catholic Church","https://www.vatican.va/content/catechism/en.html"],
   dv:["Second Vatican Council, Dei Verbum (1965)","https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_const_19651118_dei-verbum_en.html"],
   lg:["Second Vatican Council, Lumen Gentium (1964)","https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_const_19641121_lumen-gentium_en.html"],
   trent:["Council of Trent, Session IV (1546)",null],
@@ -53,7 +53,7 @@ eastcath:{docs:{
   oe:["Second Vatican Council, Orientalium Ecclesiarum (1964)","https://www.vatican.va/archive/hist_councils/ii_vatican_council/documents/vat-ii_decree_19641121_orientalium-ecclesiarum_en.html"],
   cnewa:["Ronald Roberson, “Catholic Eastern Churches,” The Eastern Christian Churches (CNEWA)","https://cnewa.org/?p=113621"],
   ewtn:["EWTN News, “The 23 Eastern Catholic Churches”","https://www.ewtnnews.com/vatican/the-23-eastern-catholic-churches-ancient-traditions-in-communion-with-rome"],
-  ccc:["Catechism of the Catholic Church","https://www.vatican.va/archive/ENG0015/_INDEX.HTM"],
+  ccc:["Catechism of the Catholic Church","https://www.vatican.va/content/catechism/en.html"],
   edm:["Ukrainian Catholic Eparchy of Edmonton, Christian Initiation of Infants (2012)","https://eeparchy.com/wp-content/uploads/2012/11/Christian-Initiation-of-Infants-2012-FINAL-PDF-RS.pdf"]},
  authority:[["oe","3, 5–6"]],
  canon:[["ccc","¶120"]],

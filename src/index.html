@@ -34,6 +34,7 @@
     <button class="tab" role="tab" aria-selected="false" data-tab="saints">Saints</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="books">Other Books</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="jewish">Jewish Tradition</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="catechism">Catechism</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="notes">Notes</button>
   </div>
 </nav>
@@ -244,6 +245,7 @@
   </section>
 
   <section id="life" hidden><h2>Life of Christ</h2><p class="hint" id="lifeIntro"></p><div class="lmap" id="lifeMap"><p class="lmnow" id="lmNow" aria-live="polite"></p><div class="lmframe"><svg id="lmSvg" role="img" aria-label="Map of the Holy Land" preserveAspectRatio="xMidYMid slice"></svg><button class="lmzoom" id="lmZoom" aria-pressed="false">Whole land</button><span class="lmcredit">Map: OpenStreetMap contributors, OpenBible.info</span></div><div class="lmctl"><button class="lcarrow" id="lmPlay" aria-label="Play the journey">▶</button><input type="range" id="lmTime" min="0" max="1" value="0" aria-label="Move through his life"></div><p class="lmwhen" id="lmWhen"></p></div><div class="chiprow" id="lifePhases" aria-label="Jump to a part of his life"></div><div class="lcnav"><p class="lccount" id="lifeCount"></p><button class="lcarrow" id="lifePrev" aria-label="Earlier events">‹</button><button class="lcarrow" id="lifeNext" aria-label="Later events">›</button></div><div class="lcscroll" id="lifeLine" tabindex="0" role="region" aria-label="Timeline of the life of Christ. Scroll sideways."></div><div class="lcabout" id="lifeAbout"></div></section>
+<section id="catechism" hidden><h2>Catechism of the Catholic Church</h2><p class="hint" id="cccIntro"></p><form class="findbar" id="cccForm" role="search"><input id="cccNum" type="number" inputmode="numeric" min="1" max="2865" placeholder="Paragraph number, e.g. 1324" aria-label="Catechism paragraph number" enterkeyhint="go"><button class="btn" type="submit">Find</button></form><div id="cccOut" aria-live="polite"></div><h3 class="ccch">The whole Catechism</h3><p class="tiny">Four parts, from the Creed to the Our Father. Open a part to see its sections, chapters and articles; each title links to the official text.</p><div id="cccTree"></div><h3 class="ccch">Where this app cites it</h3><div id="cccUses"></div><h3 class="ccch">About this tab</h3><p class="tiny">The text of the Catechism is copyright Libreria Editrice Vaticana, and its U.S. English translation is copyright the United States Conference of Catholic Bishops; neither may be reprinted without permission, so it is not copied into this app. Links open the Holy See's own online edition.</p><div id="cccSrc"></div></section>
 <section id="jewish" hidden>
     <h2>Jewish Tradition</h2>
     <div class="chiprow lsub" id="jewTabs" role="tablist" aria-label="Choose a part of Jewish tradition"></div>
