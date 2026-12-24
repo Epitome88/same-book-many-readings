@@ -2,6 +2,7 @@
 
     python3 tools/build.py            # the website: index.html, sw.js, manifest and icons in the repo root
     python3 tools/build.py --claude   # one self-contained file with both Bibles inside: dist/app.html
+    python3 tools/build.py --test     # the same file plus the tester feedback add-on (src/test/): dist/app-test.html
     python3 tools/build.py --check    # fail if the committed website files are out of date
 
 Sources:
@@ -46,6 +47,21 @@ def build_claude():
     out=os.path.join(ROOT,'dist','app.html');open(out,'w',encoding='utf-8').write(s)
     return {'dist/app.html':s.encode()}
 
+def build_test():
+    """The Claude build plus the test-only feedback add-on, for a separate test artifact."""
+    import datetime
+    s=build_claude()['dist/app.html'].decode()
+    t=os.path.join(ROOT,'src','test')
+    css=read(os.path.join(t,'feedback.css'));js=read(os.path.join(t,'feedback.js'))
+    js=js.replace('__TEST_BUILD_DATE__',datetime.date.today().strftime('%B %-d, %Y'))
+    assert s.count('</head>')==1 and s.count('</body>')==1
+    s=s.replace('</head>','<style>\n'+css+'\n</style>\n</head>')
+    s=s.replace('</body>','<script>\n'+js+'\n</script>\n</body>')
+    meta='<meta name="claude:search" content="Test copy of Same Book, Many Readings, a Bible study app comparing how Christian traditions read Scripture. Testers use a Feedback button to send notes, chat with the owner and pin comments; the owner sees and resolves feedback sessions.">'
+    s,n=re.subn(r'<title>([^<]*)</title>',lambda m:'<title>'+m.group(1)+' (test)</title>'+meta,s,count=1);assert n==1
+    out=os.path.join(ROOT,'dist','app-test.html');open(out,'w',encoding='utf-8').write(s)
+    return out
+
 def build_site():
     s=page()
     s,n=re.subn(r'<script type="application/octet-stream" id="\w+">@@BIBLE \w+@@</script>\n?','',s);assert n==len(BIBLES)
@@ -78,7 +94,9 @@ def build_site():
     return files
 
 if __name__=='__main__':
-    if '--claude' in sys.argv:
+    if '--test' in sys.argv:
+        print('built',os.path.relpath(build_test(),ROOT))
+    elif '--claude' in sys.argv:
         build_claude();print('built dist/app.html')
     elif '--check' in sys.argv:
         stale=[f for f,b in build_site().items() if not os.path.exists(os.path.join(ROOT,f)) or open(os.path.join(ROOT,f),'rb').read()!=b]
